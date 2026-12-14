@@ -1,13 +1,10 @@
 *
 !backend
 !db
-!requirements.txt
 !realtime
 !package*.json
 !dist
 !client
-!index.html
-!*.config.js
 backend/__pycache__/
 realtime/node_modules/
 *.pem

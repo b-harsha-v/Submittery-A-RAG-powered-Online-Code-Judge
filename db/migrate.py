@@ -22,6 +22,7 @@ def target(data):
             "-1",
         ],
         input=data,
+        cwd=Path(__file__).resolve().parents[1],
         check=True,
     )
 
@@ -52,7 +53,7 @@ dump = run(
     check=True,
 )
 target(
-    Path("db/schema.sql").read_bytes()
+    Path(__file__).with_name("schema.sql").read_bytes()
     + b"\nDO $$ BEGIN IF EXISTS (SELECT FROM users UNION ALL SELECT FROM problems) THEN RAISE EXCEPTION 'Destination occupied'; END IF;END $$;\n"
     + dump.stdout
 )

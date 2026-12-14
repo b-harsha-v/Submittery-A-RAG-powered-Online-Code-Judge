@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "vite build",
+    "build": "vite build client --outDir ../dist",
     "start": "docker compose up -d --build",
     "test": "node tests/integration.mjs"
   },

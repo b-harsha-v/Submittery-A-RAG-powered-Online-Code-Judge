@@ -2,7 +2,7 @@ services:
   - type: web
     name: submittery-v8
     runtime: docker
-    dockerfilePath: ./Render.Dockerfile
+    dockerfilePath: ./docker/Render.Dockerfile
     plan: free
     region: oregon
     healthCheckPath: /health

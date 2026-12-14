@@ -2,6 +2,19 @@
 
 The Python-only edition runs on Docker Desktop. Start the stack below, then open [Submittery](http://127.0.0.1:5175). Create an account on a new installation. Imported V7 accounts keep their credentials.
 
+## Project layout
+
+| Folder | Contents |
+|---|---|
+| [client](client/) | React interface, HTML entry point and PostCSS configuration |
+| [backend](backend/) | FastAPI, Python requirements, judge workers and diagnostics |
+| [realtime](realtime/) | Express gateway and collaborative editing |
+| [db](db/) | PostgreSQL schema, catalog and migration script |
+| [docker](docker/) | Python, Node.js and Render image definitions |
+| [tests](tests/) | Browser, integration and load tests with verification notes |
+
+Run the commands below from the repository root.
+
 ## Try it
 
 1. Sign in, choose **Debug lab**, and open **Two Sum**.
@@ -17,7 +30,7 @@ The bootstrap script installs missing Node dependencies, builds a missing fronte
 
 Defaults are 127.0.0.1 ports 5175 for web and 5438 for PostgreSQL. The database and user are submittery8 and submittery. POSTGRES_PASSWORD in .env is used at initialization. The optional GOOGLE_CLIENT_ID and GEMINI_API_KEY were carried over. Google may need the new origin registered. Gemini receives code, problem context and evidence on mentor or diagnostic requests and receives catalog metadata and search queries for AI search. Without it, local diagnostic checks and progressive hints still work. Set RESTRICTED=1 and recreate the API container to disable assistant endpoints.
 
-The Git repository includes only the problem catalog. Existing installations keep their local data. migrate.py is a one-time migration for an empty V8 database before init. It streams a PostgreSQL data dump from submitteryv7-db-1 into a transaction and rejects populated targets. The versioned schema extension is db/v8.sql. On first initialization public Python templates are replaced with starter scaffolds. An empty installation seeds 45 problems and generates .local/admin-password. Migrated admins keep their credentials.
+The Git repository includes only the problem catalog. Existing installations keep their local data. `db/migrate.py` is a one-time migration for an empty V8 database before init. It streams a PostgreSQL data dump from submitteryv7-db-1 into a transaction and rejects populated targets. The versioned schema extension is db/v8.sql. On first initialization public Python templates are replaced with starter scaffolds. An empty installation seeds 45 problems and generates .local/admin-password. Migrated admins keep their credentials.
 
 ## Architecture and contracts
 
@@ -31,7 +44,7 @@ The Git repository includes only the problem catalog. Existing installations kee
 
 ## Hosting options
 
-The full local judge requires a Docker host that can create a sandbox per case. The optional render.yaml and Render.Dockerfile describe a single-instance web preview with a new PostgreSQL database. The preview disables execution, submissions and diagnostics at the API boundary. It does not mount the Docker socket or run judge workers. Its signing keys live on the instance, so a new instance requires users to sign in again. AI and Google login need separately configured credentials. Never upload your local .env, keys, or database.
+The full local judge requires a Docker host that can create a sandbox per case. The optional `render.yaml` and `docker/Render.Dockerfile` describe a single-instance web preview with a new PostgreSQL database. The preview disables execution, submissions and diagnostics at the API boundary. It does not mount the Docker socket or run judge workers. Its signing keys live on the instance, so a new instance requires users to sign in again. AI and Google login need separately configured credentials. Never upload your local .env, keys, or database.
 
 ## Repeatable tests
 
@@ -40,7 +53,7 @@ Use the dedicated test project to avoid creating test accounts or interrupting r
 ```powershell
 ./tests/up.ps1
 node tests/integration.mjs
-node smoke.mjs
+node tests/smoke.mjs
 node tests/integration.mjs --recovery
 node tests/integration.mjs --rooms
 .venv/Scripts/python.exe -m tests.oracles
@@ -49,4 +62,4 @@ Get-Content tests/load.js -Raw | docker run --rm -i --network submittery8test_de
 docker compose -p submittery8test stop
 ```
 
-The recovery test deliberately interrupts the test workers and Redis, replays a completed job, and restarts the two test collaboration servers. The room-only test repeats the restart and document checks. Chrome is required for smoke.mjs. See [verification notes](TESTING.md) for measured results and limits.
+The recovery test deliberately interrupts the test workers and Redis, replays a completed job, and restarts the two test collaboration servers. The room-only test repeats the restart and document checks. Chrome is required for tests/smoke.mjs. See [verification notes](tests/README.md) for measured results and limits.
