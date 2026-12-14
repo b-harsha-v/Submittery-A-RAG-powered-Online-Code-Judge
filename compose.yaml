@@ -1,0 +1,104 @@
+x-env: &env
+  PGHOST: db
+  PGUSER: submittery
+  PGDATABASE: submittery8
+  PGPASSWORD: ${POSTGRES_PASSWORD}
+  REDIS_URL: redis://cache:6379
+x-python: &python
+  image: submittery8-python
+  environment: *env
+  volumes: ["./backend:/app/backend:ro","./db:/app/db:ro"]
+  depends_on:
+    init: {condition: service_completed_successfully}
+  restart: unless-stopped
+  healthcheck:
+    test: ["CMD","python","-c","import os,time;assert time.time()-os.stat('/tmp/live').st_mtime<180"]
+    interval: 30s
+    start_period: 30s
+x-node: &node
+  image: submittery8-node
+  environment: *env
+  volumes: ["./realtime:/app/realtime:ro","./dist:/app/dist:ro","${KEY_DIR:-./.local}/verification:/app/verification:ro"]
+  depends_on:
+    init: {condition: service_completed_successfully}
+  restart: unless-stopped
+  healthcheck:
+    test: ["CMD","node","-e","fetch('http://localhost:3000/health').then(r=>process.exit(r.ok?0:1))"]
+    interval: 20s
+services:
+  db:
+    image: pgvector/pgvector:pg15
+    environment:
+      POSTGRES_USER: submittery
+      POSTGRES_DB: submittery8
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes: ["pg:/var/lib/postgresql/data"]
+    ports: ["127.0.0.1:${DB_PORT:-5438}:5432"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U submittery -d submittery8"]
+      interval: 3s
+  cache:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes
+    volumes: ["streams:/data"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 5s
+  init:
+    image: submittery8-python
+    build: .
+    environment: *env
+    command: python -m backend.init
+    volumes: ["./backend:/app/backend:ro","./db:/app/db:ro","${KEY_DIR:-./.local}:/keys"]
+    depends_on:
+      db: {condition: service_healthy}
+  api:
+    <<: *python
+    environment:
+      <<: *env
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      RESTRICTED: ${RESTRICTED:-0}
+    volumes: ["./backend:/app/backend:ro","${KEY_DIR:-./.local}/signing:/app/signing:ro"]
+    command: uvicorn backend.api:app --host 0.0.0.0 --port 8000
+    healthcheck:
+      test: ["CMD","python","-c","import requests;requests.get('http://localhost:8000/health').raise_for_status()"]
+      interval: 15s
+  compiler:
+    image: submittery8-python
+    command: uvicorn backend.compiler:app --host 0.0.0.0 --port 8000
+    volumes: ["./backend:/app/backend:ro","/var/run/docker.sock:/var/run/docker.sock"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD","python","-c","import requests;requests.get('http://localhost:8000/health').raise_for_status()"]
+      interval: 15s
+  relay:
+    <<: *python
+    command: python -m backend.relay
+  worker:
+    <<: *python
+    command: python -m backend.worker
+    scale: 2
+  ai:
+    <<: *python
+    environment:
+      <<: *env
+      KIND: debug
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    command: python -m backend.worker
+  realtime:
+    <<: *node
+    build: {context: .,dockerfile: Node.Dockerfile}
+    scale: 2
+    command: node realtime/server.js
+  web:
+    <<: *node
+    environment: {PORT: 3000}
+    command: node realtime/gateway.js
+    depends_on: [api,realtime]
+    ports: ["127.0.0.1:${WEB_PORT:-5175}:3000"]
+volumes:
+  pg:
+  streams:
