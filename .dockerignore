@@ -1,0 +1,10 @@
+*
+!backend
+!db
+!realtime
+!package*.json
+!dist
+!client
+backend/__pycache__/
+realtime/node_modules/
+*.pem

@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: submittery-v8
+    runtime: docker
+    dockerfilePath: ./docker/Render.Dockerfile
+    plan: free
+    region: oregon
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: submittery-v8-db
+          property: connectionString
+      - key: JUDGING_ENABLED
+        value: "0"
+databases:
+  - name: submittery-v8-db
+    plan: free
+    region: oregon
+    databaseName: submittery8
+    user: submittery
+    ipAllowList: []

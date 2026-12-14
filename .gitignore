@@ -1,47 +1,13 @@
-# Byte-compiled / optimized / DLL files
-__pycache__/
-*.py[cod]
-*$py.class
-
-# Virtual environments
-.venv/
-venv/
-ENV/
-env/
-
-# Environment variables & secrets (NEVER COMMIT)
+node_modules/
+dist/
+.local/
 .env
-.env.*
-!.env.example
+.venv/
+__pycache__/
+*.pyc
+interrupted_modules/
 *.pem
 *.key
-*.crt
-id_rsa
-id_rsa.pub
-
-# Database files & logs
-*.db
-*.sqlite
-*.sqlite3
 *.log
-.system_generated/
-tasks/
-
-# Scratch & Temporary Run mounts
-/tmp/submittery_runs/
-scratch/
-submittery_backups/
-
-# Antigravity agents custom directories
-.gemini/
-brain/
-.agents/
-
-# IDE configurations & OS files
-.vscode/
-.idea/
-*.suo
-*.sln
-*.swp
-.DS_Store
-Thumbs.db
+.env.*
+!.env.example

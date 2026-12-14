@@ -1,0 +1,1 @@
+{"type":"module","dependencies":{"express":"^5","express-rate-limit":"^8","http-proxy":"^1.18.1","ws":"^8","redis":"^4","jsonwebtoken":"^9","pg":"^8","yjs":"^13","y-protocols":"^1","lib0":"^0.2"}}

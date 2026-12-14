@@ -1,308 +1,264 @@
-# 🚀 Submittery: A RAG-Powered AI Online Judge & Pair-Programming Platform
+<div align="center">
 
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-http%3A%2F%2F51.21.170.65%3A8000-brightgreen?style=for-the-badge&logo=google-cloud)](http://51.21.170.65:8000/)
-![Submittery Banner](https://img.shields.io/badge/Submittery-v5.0-6366f1?style=for-the-badge&logo=codeforces&logoColor=white)
-![FastAPI](https://img.shields.io/badge/FastAPI-0.110.0-009688?style=for-the-badge&logo=fastapi&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL_15-pgvector-336791?style=for-the-badge&logo=postgresql&logoColor=white)
-![Google Gemini](https://img.shields.io/badge/Google_Gemini-Flash_%26_Embeddings-4285F4?style=for-the-badge&logo=google&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-Sandbox_Isolation-2496ED?style=for-the-badge&logo=docker&logoColor=white)
-![AWS](https://img.shields.io/badge/AWS-EC2_%26_Live-FF9900?style=for-the-badge&logo=amazon-aws&logoColor=white)
+# 🚀 Submittery 2.0
 
-> 🔗 **Live Deployment**: **[http://51.21.170.65:8000/](http://51.21.170.65:8000/)**
-> 
-> **Submittery** is a next-generation competitive programming judge and collaborative coding platform. Unlike traditional static judges that only return raw verdicts, Submittery integrates an **asynchronous, continuous-learning Retrieval-Augmented Generation (RAG)** knowledge engine grounded in PostgreSQL (`pgvector`) and Google Gemini. It dynamically harvests community failure patterns, provides tiered Socratic hints without spoiling solutions, and conducts deep code-aware failure diagnostics in real time.
+**A distributed Python online judge with collaborative editing and AI debugging**
 
----
+![Submittery](https://img.shields.io/badge/Submittery-v8-7852E9?style=for-the-badge)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-Express-317640?style=for-the-badge&logo=nodedotjs&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-pgvector-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
+![Redis](https://img.shields.io/badge/Redis-Streams-DC382D?style=for-the-badge&logo=redis&logoColor=white)
 
-## 🌟 Core Features & Innovations
+![React](https://img.shields.io/badge/React-JavaScript-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
+![Yjs](https://img.shields.io/badge/Yjs-CRDT-7852E9?style=for-the-badge)
+![Docker](https://img.shields.io/badge/Docker-Sandbox-2496ED?style=for-the-badge&logo=docker&logoColor=white)
+![Google Gemini](https://img.shields.io/badge/Gemini-AI%20Hints-4285F4?style=for-the-badge&logo=googlegemini&logoColor=white)
 
-### 1. 🧠 Continuous-Learning RAG Failure Engine
-- **Failure-Augmented Pitfall Harvesting**: When a submission fails (Wrong Answer, Time Limit Exceeded, Runtime Error), the background worker analyzes the execution trace and embeds the failure signature into vector memory (`pgvector`).
-- **Dynamic Cluster Aggregation**: High-similarity failure patterns (>0.86 cosine similarity) are merged into recurring pitfall clusters with occurrence counts, continuously refining the judge's diagnostic precision.
-- **Non-Spoiling Socratic Failure Diagnostics**: Instead of giving away the answer, Submittery inspects the student's live editor code, compares it with canonical invariants and historical pitfall memory, and provides targeted guiding questions.
+[Architecture](#architecture) · [Distributed judging](#distributed-judging) · [AI debugging](#ai-debugging) · [Quick start](#quick-start) · [Test results](tests/README.md)
 
-### 2. 💡 3-Tier Grounded Socratic Hints
-- **Tier 1 (High-Level Intuition)**: Conceptual problem framing and pattern recognition (e.g., "Think about two-pointer sliding windows").
-- **Tier 2 (State Invariant & Math Relation)**: Core logical invariants without code syntax (e.g., "Maintain $\min(L[i], R[i]) - H[i]$").
-- **Tier 3 (Edge Cases & Boundaries)**: Specific boundary pitfalls and tricky edge cases tailored to what the student has typed so far.
+</div>
 
-### 3. 🔍 Natural Language Semantic Problem Search
-- Search across the entire problem bank using algorithmic concepts and real-world descriptions (e.g., *"Find problems involving monotonic stack and water elevation"* or *"Dynamic programming on grids with obstacles"*).
+Two programmers can edit the same solution in Monaco, submit a snapshot, and keep coding while workers run the tests. If a hidden case fails, **Debug Lab** can generate a fresh input that reproduces the mistake, show what the program printed, and reveal hints one at a time.
 
-### 4. ⚡ Monaco Code-Aware AI Assistant
-- Live synchronization between the **Monaco Code Editor** and the AI Assistant. Students can highlight or edit code and ask direct contextual questions (e.g., *"Why is my loop on line 14 timing out?"*).
+| Practice | Execution | Debug Lab | Collaboration |
+| --- | --- | --- | --- |
+| 45 problems across three difficulty levels | 141 test cases, each run in a fresh Python container | 15 supported problems and 30 verified failure examples | Two realtime replicas in the default Compose stack |
 
-### 5. 🛡️ High-Performance Micro-Container Sandbox
-- Untrusted student code executes inside ephemeral, non-networked Docker micro-containers with strict resource constraints:
-  - Memory hard-capped with swap disabled (`--memory=256m --memory-swap=256m`)
-  - CPU usage restricted (`--cpus=0.5`)
-  - Read-only root filesystem with isolated ephemeral workspace
-  - Non-privileged system user (`nobody:nogroup`) execution
-  - Sub-millisecond runtime and memory measurement
+## Architecture
 
-### 6. 🌐 Real-Time Collaboration & WebSockets
-- Real-time submission queue streaming.
-- Live multi-user leaderboards and live test execution logs.
-- Google OAuth 2.0 & JWT authentication with fine-grained role-based access control (Admin / Student).
-
----
-
-## 🏗️ System Architecture
+The browser uses one origin for HTTP and WebSockets. **FastAPI** manages accounts, problems, submissions and diagnostic requests. **Express** manages rooms, discussions and live updates. PostgreSQL stores the durable state that both services need after a restart.
 
 ```mermaid
-flowchart TD
-    subgraph ClientLayer[Client / Frontend Layer]
-        Browser[Modern Browser / Monaco Editor]
-        Auth[Google OAuth / JWT Auth]
-        WSClient[WebSocket Real-time Client]
-    end
-
-    subgraph ReverseProxy[Reverse Proxy & Edge]
-        Nginx[Nginx Reverse Proxy :80/:443]
-    end
-
-    subgraph ApplicationLayer[FastAPI Application Services]
-        Backend[FastAPI Backend :8000\nAuth / Problems / Submissions / AI API]
-        CompilerService[Compiler Sandbox API :8002\nDocker-out-of-Docker Manager]
-        Worker[Background Worker / Judge Engine\nRedis Queue Consumer & RAG Harvester]
-    end
-
-    subgraph DataAndAILayer[Data, Cache & Vector Intelligence]
-        DB[(PostgreSQL 15 + pgvector :5432\nProblems / Submissions / Chunks / Pitfalls)]
-        Redis[(Redis 7 :6379\nQueue & Pub/Sub Leaderboard)]
-        Gemini[Google Gemini Flash\nText & Vector Embeddings API]
-    end
-
-    subgraph ExecutionSandbox[Isolated Micro-Sandbox]
-        DHost[Host Docker Engine]
-        Box1[Sandbox Container #1\nNo Net / Read-Only / CPU Capped]
-        Box2[Sandbox Container #2\nNon-Root / Memory Capped]
-    end
-
-    Browser --> Nginx
-    WSClient --> Nginx
-    Nginx --> Backend
-    Backend --> DB
-    Backend --> Redis
-    Backend --> Gemini
-    
-    Backend -->|Push Submission Job| Redis
-    Worker -->|Pop Job| Redis
-    Worker -->|POST /execute| CompilerService
-    CompilerService -->|DooD Socket| DHost
-    DHost --> Box1
-    DHost --> Box2
-    
-    Worker -->|Harvest Failures & Save Verdict| DB
-    Worker -->|Embed Failure Patterns| Gemini
-    Worker -->|Broadcast Verdict| Redis
-    Redis -->|WebSocket Event| Backend
-    Backend -->|Real-time Verdict Stream| WSClient
+flowchart TB
+    UI["React · JavaScript · Monaco"] --> Edge["Express gateway"]
+    Edge -->|REST| API["FastAPI core"]
+    Edge <-->|WebSockets and REST| RT["Express + Yjs replicas"]
+    API -->|Submission and outbox row| DB[("PostgreSQL + pgvector")]
+    RT <-->|Members, edits, checkpoints| DB
+    DB --> Relay["Outbox relay"]
+    Relay --> Streams["Redis Streams"]
+    Streams -->|judge| Workers["Python judge workers"]
+    Streams -->|debug| AI["Diagnostic worker"]
+    Workers -->|Verdicts| DB
+    AI <-->|Patterns and reports| DB
+    Workers --> Compiler["Internal compiler API"]
+    AI --> Compiler
+    API -->|Sample and custom runs| Compiler
+    Compiler --> Box["Disposable Docker sandbox"]
+    AI -->|Optional hints| Gemini["Google Gemini"]
+    Workers -->|Verdict notification| Events["Redis Pub/Sub"]
+    RT <-->|Room updates and notifications| Events
 ```
 
----
+| Engineering question | Design choice | Implementation |
+| --- | --- | --- |
+| What if Redis is down when a user submits? | Commit the submission and its delivery record together in PostgreSQL. | [API](backend/api.py) · [Relay](backend/relay.py) |
+| What if a worker crashes or gets the same job twice? | Reclaim abandoned work and check the attempt token before saving a result. | [Worker](backend/worker.py) |
+| What if two users edit different lines simultaneously? | Merge incremental Yjs updates and store checkpoints for recovery. | [Editor binding](client/shared.js) · [Room service](realtime/server.js) |
+| How does the AI know a program failed? | Run a generated input against the submission and a trusted reference, then compare outputs. | [Diagnostics](backend/diagnostics.py) · [Output checkers](backend/judge.py) |
 
-## 🗄️ Database & Vector Schema
+## Distributed judging
 
-Submittery uses PostgreSQL 15 with the `pgvector` extension for storing structured data and high-dimensional semantic embeddings:
+**Run** executes sample cases or custom input and returns the result directly. **Submit** saves an immutable copy of the code and queues evaluation against the full test suite. A PostgreSQL trigger protects the submitted code and language, so later edits in a shared room cannot change what gets judged.
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant A as FastAPI
+    participant P as PostgreSQL
+    participant R as Outbox relay
+    participant S as Redis Streams
+    participant W as Judge worker
+    participant D as Docker sandbox
+    C->>A: Submit Python source
+    A->>P: Insert submission and outbox row in one transaction
+    A-->>C: Submission ID and queued status
+    R->>P: Lock available outbox rows
+    R->>S: XADD job ID
+    R->>P: Mark delivery sent
+    S-->>W: XREADGROUP
+    W->>P: Claim lease and attempt token
+    loop Each test case
+        W->>D: Execute through the compiler API
+        D-->>W: Output and resource measurements
+    end
+    W->>P: Check token and commit final verdict
+    W->>S: XACK
+    C->>A: Refresh history after notification or reconnect
+    A-->>C: Persisted verdict and per-case results
+```
+
+### Recovery and duplicate delivery
+
+- **Redis outage.** The relay retries unsent outbox rows. It uses `FOR UPDATE SKIP LOCKED` to claim a batch and marks each row sent after `XADD` succeeds.
+- **Worker crash.** Consumer groups track pending jobs. Another worker can use `XAUTOCLAIM` to recover abandoned work after the lease expires.
+- **Duplicate delivery.** Delivery is at least once. Before committing, the worker locks the job row and checks that it still owns the current attempt. A completed job cannot acquire a second final verdict.
+- **Missed notification.** Redis Pub/Sub tells connected clients when to refresh. A reconnecting client can always read the saved result from `GET /api/history`.
+
+Job state and judging verdict are separate. A **Wrong Answer** or **Time Limit Exceeded** completes an evaluation. Infrastructure errors receive bounded retries with backoff. After three failed attempts, the worker records `infrastructure_failed` and the relay sends the job ID to the dead-letter stream.
+
+### 🐳 Python execution sandbox
+
+The [compiler service](backend/compiler.py) starts a fresh `python:3.11-slim` container for each test. The [runner](backend/runner.py) captures stdout, stderr, runtime and memory. The judge compares output outside the container and withholds private case details from the submission response.
+
+| Boundary | Enforcement |
+| --- | --- |
+| Network and filesystem | Networking disabled, read-only root, 8 MiB non-executable temporary filesystem |
+| Process privileges | Non-root user, dropped Linux capabilities, no privilege escalation |
+| Resources | One CPU, 48-process limit, per-problem memory and execution limits |
+| Cleanup | The compiler removes the container after each attempt, including failures |
+
+> **Deployment boundary** — Only the internal compiler mounts the Docker socket. That socket grants extensive control over its host. The supplied Compose configuration is for trusted local development. Public judging requires a separately secured execution environment.
+
+## AI debugging
+
+### 🔍 A reproducible Two Sum failure
+
+Imagine a program that stores each value in a hash map before looking up its complement. The first value can then match itself. The [reviewed example](backend/patterns.py) demonstrates the failure with just two numbers.
+
+| Debug Lab field | Example |
+| --- | --- |
+| Generated array | `[4, 4]` |
+| Target | `8` |
+| Program output | `0 0` |
+| One valid output | `0 1` |
+| Verified fact | The program used index 0 twice. The problem requires two distinct positions. |
+| First question to ask | When does the current index become available for a lookup? |
+
+The [Two Sum checker](backend/judge.py) also accepts `1 0`. It verifies the indices and their sum, so a valid answer in a different order still passes.
+
+### 🧠 How retrieval and execution work together
+
+Debug Lab runs on a separate Redis Stream and worker. A user requests it for a saved **Wrong Answer** on a supported Python problem.
+
+1. **Generate valid inputs.** Problem-specific generators try boundary cases and seeded random examples. The worker excludes existing judge inputs and validates candidates with a trusted reference function.
+2. **Reproduce the mismatch.** The compiler runs the saved submission. The checker compares the result with the reference and tries smaller inputs that preserve the failure.
+3. **Retrieve relevant patterns.** The worker hashes Python abstract syntax tree node counts into a 256-dimensional vector. PostgreSQL filters verified records by problem, language and verdict. pgvector ranks up to three candidates by cosine distance.
+4. **Replay before using a hint.** The worker tests each retrieved example against the current submission. A pattern contributes context only when the program reproduces the stored incorrect output. Different bugs can produce the same output.
+5. **Reveal progressive hints.** Gemini can use the verified example and replayed patterns to suggest three hints. Local prompts remain available without an API key. The report distinguishes execution evidence from possible explanations.
+
+The worker checks a **15-execution budget and a 40-second search window** before each attempt. If it finds no mismatch, it reports an inconclusive search. The [pattern library](backend/patterns.py) uses curated examples. The [retrieval evaluation](backend/evaluation.py) measures ranking on labeled template variants.
+
+## 🤝 Collaborative editing
+
+Monaco binds to a shared `Y.Text` through `y-monaco`. Each browser sends incremental binary updates. Yjs merges concurrent changes, and its awareness protocol carries live cursor and selection information.
+
+- **Across replicas**, Express broadcasts edits through Redis Pub/Sub. Periodic state-vector exchanges identify missing changes.
+- **Across restarts**, PostgreSQL stores accepted updates under a room lock. The service creates a checkpoint every 50 stored edits and whenever the host saves a version.
+- **Across disconnects**, a tab can reconnect and synchronize its pending edits. Reloading an offline tab can discard unsent work. Room chat is transient.
+- **Access control** uses signed JWTs. FastAPI holds the signing key. Express verifies the signature, issuer, audience and expiry, then enforces host, editor and viewer permissions. A new invite grants editor access by default.
+
+## 🗄️ Data model
 
 ```mermaid
 erDiagram
-    USERS ||--o{ SUBMISSIONS : submits
-    PROBLEMS ||--o{ TEST_CASES : contains
-    PROBLEMS ||--o{ SUBMISSIONS : evaluated_on
-    PROBLEMS ||--o{ PROBLEM_KNOWLEDGE_CHUNKS : has_canonical_chunks
-    PROBLEMS ||--o{ SUBMISSION_PITFALLS : accumulates_pitfall_memory
-
-    USERS {
-        uuid id PK
-        string email
-        string username
-        string role
-    }
-
-    PROBLEMS {
-        uuid id PK
-        string title
-        string slug
-        string difficulty
-        text description
-        float time_limit
-        int memory_limit
-    }
-
-    PROBLEM_KNOWLEDGE_CHUNKS {
-        uuid id PK
-        uuid problem_id FK
-        string chunk_type
-        string title
-        text content
-        vector embedding
-    }
-
-    SUBMISSION_PITFALLS {
-        uuid id PK
-        uuid problem_id FK
-        string verdict
-        text failed_testcase_summary
-        text code_pattern
-        text pitfall_summary
-        text socratic_guidance
-        vector embedding
-        int occurrence_count
-    }
-
-    SUBMISSIONS {
-        uuid id PK
-        uuid user_id FK
-        uuid problem_id FK
-        text code
-        string status
-        float runtime
-        int memory
-    }
+    USERS ||--o{ SUBMISSIONS : writes
+    PROBLEMS ||--o{ SUBMISSIONS : evaluates
+    SUBMISSIONS ||--o{ DIAGNOSTICS : explains
+    USERS ||--o{ COMMENTS : posts
+    PROBLEMS ||--o{ COMMENTS : receives
+    PROBLEMS ||--o{ ROOMS : hosts
+    USERS ||--o{ MEMBERS : joins
+    ROOMS ||--o{ MEMBERS : authorizes
+    ROOMS ||--o{ EDITS : records
+    ROOMS ||--o{ VERSIONS : preserves
 ```
 
----
+The [base schema](db/schema.sql) stores test cases and per-case results in JSONB. The [V8 migration](db/v8.sql) adds the collaboration tables, immutable submission trigger, diagnostic reports, vector patterns and transactional outbox. An outbox ID identifies either a submission or a diagnostic job, depending on its kind.
 
-## 📂 Project Structure
+## Quick start
 
-```
-.
-├── backend/                  # FastAPI Application
-│   ├── app/
-│   │   ├── api/              # REST & WebSocket Route Controllers
-│   │   ├── core/             # Security, JWT, Rate Limiters
-│   │   ├── models/           # SQLAlchemy & pgvector Database Models
-│   │   ├── services/         # AI Service & RAG Knowledge Engine
-│   │   ├── static/           # Single-Page App (HTML, Vanilla JS, CSS)
-│   │   └── main.py           # Application Entrypoint & Startup Seeds
-├── compiler_service/         # Ephemeral Micro-Sandbox Manager
-│   ├── sandbox/              # Sandbox Container Blueprint (Dockerfile & Runner)
-│   └── main.py               # Sandbox Execution API
-├── worker/                   # Background Async Judge & RAG Harvester
-│   └── main.py               # Redis Queue Worker Loop
-├── docker-compose.yml        # PostgreSQL (pgvector) & Redis Infrastructure
-└── requirements.txt          # Unified Python Dependencies
-```
+Install **Git**, **Node.js 24**, **PowerShell 7** and **Docker Desktop** with Linux containers enabled. Use a PowerShell terminal.
 
----
-
-## 🛠️ Setup & Running Guide
-
-### 1. Prerequisites
-- [Git](https://git-scm.com/)
-- [Python 3.11+](https://www.python.org/)
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/) or Docker Engine (ensure Docker daemon is running)
-
-### 2. Clone and Configure Environment
-```bash
-git clone https://github.com/b-harsha-v/Submittery-A-RAG-powered-Online-Code-Judge.git
+```powershell
+git clone --branch v8 https://github.com/b-harsha-v/Submittery-A-RAG-powered-Online-Code-Judge.git
 cd Submittery-A-RAG-powered-Online-Code-Judge
-
-# Copy example environment file
-cp .env.example .env
+./start.ps1
 ```
 
-Edit `.env` and supply your credentials:
-```env
-# Google Gemini API (Required for AI RAG Features)
-GEMINI_API_KEY=your_actual_gemini_api_key_here
+Open [Submittery on localhost](http://127.0.0.1:5175) and create an account. The [startup script](start.ps1) installs missing Node dependencies, builds the frontend if needed, prepares the Python execution image and starts the [Compose stack](compose.yaml).
 
-# Google OAuth (Optional for Google Sign-In)
-GOOGLE_CLIENT_ID=your_google_oauth_client_id.apps.googleusercontent.com
+**Try the full workflow**
 
-# Database & Redis Settings
-DATABASE_URL=postgresql+psycopg2://postgres:password@localhost:5435/submittery
-REDIS_URL=redis://localhost:6385/0
-COMPILER_SERVICE_URL=http://localhost:8002
+1. Open **Debug lab → Two Sum**. Submit `print(0)` to get a deliberately incorrect verdict.
+2. Select **Find a counterexample**. Compare the actual and expected outputs, then reveal the hints.
+3. Start a room from the editor. Open the invitation in a second signed-in browser profile, edit different lines simultaneously, then save a checkpoint under **Room**.
+
+<details>
+<summary><strong>Configuration, local data and hosting</strong></summary>
+
+On a fresh installation, the startup script creates a database password in `.env`. The initializer seeds the catalog and writes the generated admin password to `.local/admin-password`. Keep both files private. The repository contains no user accounts or submission history.
+
+| Setting | Purpose |
+| --- | --- |
+| `POSTGRES_PASSWORD` | PostgreSQL password used at first initialization |
+| `WEB_PORT` / `DB_PORT` | Local ports, defaulting to `5175` / `5438` |
+| `GEMINI_API_KEY` | Optional mentor, AI search and generated debugging hints |
+| `GOOGLE_CLIENT_ID` | Optional Google sign-in. Register the exact web origin with Google. |
+| `RESTRICTED=1` | Disable assistant endpoints after recreating the API service |
+
+See [.env.example](.env.example). When enabled, Gemini can receive submitted code, problem context and diagnostic evidence. AI search sends the query and catalog metadata. The local PostgreSQL database is `submittery8` and the user is `submittery`.
+
+Run `npm.cmd run build` after editing the frontend. Use `docker compose up -d --wait` to start an installed stack, `docker compose ps` to check health and `docker compose stop` to stop services. Removing database volumes destroys stored data.
+
+For a one-time V7 import, run [db/migrate.py](db/migrate.py) against an empty V8 database before initialization. It reads the original V7 Docker database and rejects an occupied destination. Imported accounts retain their password hashes.
+
+The optional [Render blueprint](render.yaml) and [preview image](docker/Render.Dockerfile) serve a single-instance web preview. The preview disables execution, submission and diagnostics. Its signing keys are ephemeral, so replacing the instance requires a fresh sign-in.
+
+</details>
+
+## 🧪 What the tests demonstrate
+
+| Local experiment | Observed result |
+| --- | --- |
+| Stop Redis, submit code, restart Redis | The queued submission eventually completed. |
+| Stop both judge workers during execution | A worker reclaimed the job and completed it on the second attempt. |
+| Replay a completed job ID | The attempt count stayed unchanged. |
+| Edit on two different realtime replicas | Clients converged after simultaneous, reordered and duplicate updates. |
+| Restart both realtime replicas | The saved room document recovered. |
+| Check the trusted diagnostic functions | All 52 existing cases across 15 supported problems passed. |
+
+See the [verification report](tests/README.md) for the test environment, limitations and k6 results. The small k6 experiment measured catalog reads only.
+
+<details>
+<summary><strong>Run the isolated test stack</strong></summary>
+
+Complete the local build first. The test project uses port `5188`, separate keys, separate data volumes and disabled external integrations. It shares the frontend build with the normal stack. Use Chrome for the browser test.
+
+```powershell
+./tests/up.ps1
+node tests/integration.mjs
+node tests/smoke.mjs
+node tests/integration.mjs --recovery
+node tests/integration.mjs --rooms
+docker compose -p submittery8test exec -T api python -m backend.evaluation
+Get-Content tests/load.js -Raw | docker run --rm -i --network submittery8test_default grafana/k6:latest run --quiet -
+docker compose -p submittery8test stop
 ```
 
-### 3. Start Database & Cache Containers
-```bash
-docker compose up -d
-```
-*Spins up PostgreSQL 15 with `pgvector` on port `5435` and Redis on port `6385` with persistent data volumes.*
+The recovery tests deliberately interrupt services in the test project. To check the reference functions and mentor fallback logic locally, use Python 3.11.
 
-### 4. Create Virtual Environment & Install Dependencies
-```bash
-python -m venv venv
-# On Windows (PowerShell):
-.\venv\Scripts\activate
-# On Linux / macOS:
-source venv/bin/activate
-
-pip install -r requirements.txt
+```powershell
+python -m venv .venv
+.venv/Scripts/python.exe -m pip install -r backend/requirements.txt
+.venv/Scripts/python.exe -m tests.oracles
+.venv/Scripts/python.exe -m unittest tests.test_mentor
 ```
 
-### 5. Launch the Services
+</details>
 
-Open 3 terminal windows (or run with process managers like `tmux` / `systemd` / `supervisord`):
+## 📂 Repository guide
 
-**Terminal 1 — Compiler Sandbox Service:**
-```bash
-uvicorn compiler_service.main:app --host 0.0.0.0 --port 8002
-```
-
-**Terminal 2 — Background Worker & RAG Harvester:**
-```bash
-python -m worker.main
-```
-
-**Terminal 3 — FastAPI Backend & Web Server:**
-```bash
-uvicorn backend.app.main:app --host 0.0.0.0 --port 8000 --reload
-```
-
-Visit **`http://localhost:8000`** in your browser!
+| Directory | Start here |
+| --- | --- |
+| [backend/](backend/) | FastAPI, asynchronous workers, sandbox management and AI diagnostics |
+| [realtime/](realtime/) | Express gateway, room authorization, Yjs synchronization and discussions |
+| [client/](client/) | React, JavaScript, Monaco, Tailwind and the diagnostic report UI |
+| [db/](db/) | PostgreSQL schema, pgvector tables, seed catalog and migration script |
+| [docker/](docker/) | Python, Node.js and Render container definitions |
+| [tests/](tests/) | Browser, integration, recovery and load tests |
 
 ---
 
-## ☁️ Running on AWS EC2
-
-To host Submittery on an **AWS EC2 Ubuntu Instance** (e.g. `t3.small` / `t3.medium`):
-
-1. **Install Docker & Python**:
-   ```bash
-   sudo apt-get update && sudo apt-get install -y docker.io docker-compose python3-pip python3-venv git
-   sudo usermod -aG docker $USER
-   ```
-2. **Clone & Configure**:
-   ```bash
-   git clone https://github.com/b-harsha-v/Submittery-A-RAG-powered-Online-Code-Judge.git
-   cd Submittery-A-RAG-powered-Online-Code-Judge
-   cp .env.example .env
-   # Add your GEMINI_API_KEY to .env
-   ```
-3. **Start Persistent PostgreSQL + Redis**:
-   ```bash
-   docker compose up -d
-   ```
-4. **Install Requirements & Run Services**:
-   ```bash
-   python3 -m venv venv
-   source venv/bin/activate
-   pip install -r requirements.txt
-
-   # Start the 3 services in background / tmux / systemd
-   uvicorn compiler_service.main:app --host 0.0.0.0 --port 8002 &
-   python3 -m worker.main &
-   uvicorn backend.app.main:app --host 0.0.0.0 --port 8000 &
-   ```
-5. Open **Port 8000** (or Port 80 via Nginx reverse proxy) in your EC2 Security Group.
-
----
-
-## 🧪 Testing & Verification
-
-- **Submit Code**: Pick any problem (e.g. *Trapping Rain Water* or *Counting Bits*), write your solution in Monaco editor, and click **Submit**.
-- **Test Socratic Hints**: Click the **AI Assistant** tab and request Tier 1, Tier 2, or Tier 3 hints to see non-spoiling guidance grounded in canonical vectors.
-- **Test Failure Diagnostic**: Submit a faulty solution and click **RAG Failure Diagnostic** to inspect how the system references your exact code variables and historical community pitfalls.
-- **Test Semantic Search**: Type natural language problem concepts in the problem catalog search bar.
-
----
-
-## 📜 License & Acknowledgments
-
-This project is licensed under the MIT License.
-Built with ❤️ by **B Harsha Vardhan** using Google Gemini, FastAPI, and PostgreSQL `pgvector`.
+Built by **[B Harsha Vardhan](https://github.com/b-harsha-v)** · [V8 source](https://github.com/b-harsha-v/Submittery-A-RAG-powered-Online-Code-Judge/tree/v8)
